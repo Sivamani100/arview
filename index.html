@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>ARView | 3D Product Viewer</title>
+    <meta name="description" content="Local 3D & WebAR product viewer. Upload, store and view models in AR.">
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+    
+    <!-- CSS -->
+    <link rel="stylesheet" href="styles.css">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#00f2ea">
+    
+    <!-- Dependencies -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
+                "idb": "https://cdn.jsdelivr.net/npm/idb@8/+esm"
+            }
+        }
+    </script>
+    <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.4.0/model-viewer.min.js"></script>
+</head>
+<body>
+    <div id="app">
+        <!-- Header -->
+        <header>
+            <div class="logo">ARVIEW</div>
+            <button id="add-btn" class="btn-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            </button>
+        </header>
+
+        <!-- Library Screen -->
+        <section id="library-screen" class="screen active">
+            <div id="empty-state" class="empty-state">
+                <div class="empty-icon">📦</div>
+                <h2>No models yet</h2>
+                <p>Upload a .glb or .gltf file to get started</p>
+            </div>
+            <div id="library-grid" class="library-grid">
+                <!-- Cards injected here -->
+            </div>
+        </section>
+
+        <!-- Product Detail Screen -->
+        <section id="detail-screen" class="screen">
+            <button id="back-btn" class="btn-icon" style="margin-bottom: 20px;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </button>
+            
+            <div id="detail-viewer" class="viewer-container">
+                <!-- Three.js Canvas or model-viewer injected here -->
+            </div>
+
+            <div class="detail-info">
+                <h2 id="detail-name">Product Name</h2>
+                <div id="detail-price" class="detail-price">₹0</div>
+                
+                <div class="metadata-grid">
+                    <div class="meta-item">
+                        <div class="meta-label">Dimensions</div>
+                        <div id="detail-dims">-- × -- × -- cm</div>
+                    </div>
+                    <div class="meta-item">
+                        <div class="meta-label">Category</div>
+                        <div id="detail-category">Other</div>
+                    </div>
+                </div>
+
+                <button id="show-ar-btn" class="btn-primary">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 15v6h-6M3 9V3h6"/></svg>
+                    SHOW IN AR
+                </button>
+                
+                <button id="delete-btn" style="margin-top: 20px; background: transparent; border: none; color: var(--danger); font-size: 14px; width: 100%; cursor: pointer;">Delete Model</button>
+            </div>
+        </section>
+
+        <!-- Upload Modal -->
+        <div id="upload-modal" class="modal-overlay">
+            <div class="modal-content">
+                <h2 style="margin-bottom: 24px;">Upload Model</h2>
+                
+                <div class="form-group">
+                    <label>3D File (.glb, .gltf)</label>
+                    <input type="file" id="file-input" accept=".glb,.gltf" style="padding: 10px;">
+                </div>
+
+                <div class="form-group">
+                    <label>Product Name</label>
+                    <input type="text" id="name-input" placeholder="e.g. Modern Office Chair">
+                </div>
+
+                <div class="form-group">
+                    <label>Price (Optional)</label>
+                    <input type="text" id="price-input" placeholder="e.g. ₹12,999">
+                </div>
+
+                <div class="form-group">
+                    <label>Category</label>
+                    <select id="category-input">
+                        <option value="furniture">Furniture</option>
+                        <option value="electronics">Electronics</option>
+                        <option value="appliances">Appliances</option>
+                        <option value="decor">Decor</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+
+                <button id="save-btn" class="btn-primary">SAVE TO LIBRARY</button>
+                <button id="cancel-btn" style="margin-top: 12px; background: transparent; border: none; color: var(--text-dim); width: 100%; padding: 10px;">Cancel</button>
+            </div>
+        </div>
+
+        <!-- AR Overlay HUD -->
+        <div id="ar-overlay">
+            <button class="btn-icon close-ar" id="exit-ar">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+            <div class="ar-hint" id="ar-hint">Scan surface and tap to place</div>
+            <div class="ar-hud">
+                <button class="ar-btn" id="ar-rotate">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+                </button>
+                <button class="ar-btn" id="ar-scale-plus">+</button>
+                <button class="ar-btn" id="ar-scale-minus">-</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JS -->
+    <script type="module" src="app.js"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js');
+        }
+    </script>
+</body>
+</html>

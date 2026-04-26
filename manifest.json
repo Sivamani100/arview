@@ -1,0 +1,16 @@
+{
+    "name": "AR Product Viewer",
+    "short_name": "ARView",
+    "description": "Local 3D & WebAR product viewer.",
+    "start_url": "./index.html",
+    "display": "standalone",
+    "background_color": "#0a0a0b",
+    "theme_color": "#00f2ea",
+    "icons": [
+        {
+            "src": "https://cdn-icons-png.flaticon.com/512/2103/2103633.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        }
+    ]
+}

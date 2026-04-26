@@ -1,0 +1,16 @@
+{
+  "name": "ar-product-viewer",
+  "version": "1.0.0",
+  "description": "100% Local WebAR Product Viewer",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "idb": "^8.0.0",
+    "three": "^0.160.0"
+  },
+  "author": "Siva",
+  "license": "MIT"
+}
