@@ -243,15 +243,22 @@ async function startAR() {
     }
 
     try {
-        // More compatible feature request
-        const session = await navigator.xr.requestSession('immersive-ar', {
-            requiredFeatures: ['local-floor'],
-            optionalFeatures: ['hit-test', 'dom-overlay'],
-            domOverlay: { root: document.getElementById('ar-overlay') }
-        });
+        // ULTRA-COMPATIBLE: No required features, all optional
+        const sessionOptions = {
+            requiredFeatures: [],
+            optionalFeatures: ['local-floor', 'hit-test', 'dom-overlay'],
+        };
+
+        // Only add dom-overlay if the element exists
+        const overlay = document.getElementById('ar-overlay');
+        if (overlay) {
+            sessionOptions.domOverlay = { root: overlay };
+        }
+
+        const session = await navigator.xr.requestSession('immersive-ar', sessionOptions);
 
         state.xr.session = session;
-        document.getElementById('ar-overlay').style.display = 'block';
+        if (overlay) overlay.style.display = 'block';
 
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
         renderer.xr.enabled = true;
@@ -273,15 +280,29 @@ async function startAR() {
         scene.add(reticle);
         state.xr.reticle = reticle;
 
-        // Reference space and hit-test
+        // MULTI-LEVEL FALLBACK for Reference Space
+        let localSpace = null;
+        const spaces = ['local-floor', 'local', 'viewer'];
+        
+        for (const spaceType of spaces) {
+            try {
+                localSpace = await session.requestReferenceSpace(spaceType);
+                console.log(`Using reference space: ${spaceType}`);
+                break;
+            } catch (e) {
+                console.warn(`${spaceType} not supported, trying next...`);
+            }
+        }
+
         const viewerSpace = await session.requestReferenceSpace('viewer');
-        const localSpace = await session.requestReferenceSpace('local-floor');
         let hitTestSource = null;
         
         try {
-            hitTestSource = await session.requestHitTestSource({ space: viewerSpace });
+            if (session.enabledFeatures.includes('hit-test') || true) {
+                hitTestSource = await session.requestHitTestSource({ space: viewerSpace });
+            }
         } catch (e) {
-            console.warn('Hit-test not supported');
+            console.warn('Hit-test source failed');
         }
 
         state.xr.hitTestSource = hitTestSource;
@@ -289,7 +310,7 @@ async function startAR() {
 
         session.addEventListener('end', () => {
             state.xr.session = null;
-            document.getElementById('ar-overlay').style.display = 'none';
+            if (overlay) overlay.style.display = 'none';
         });
 
         session.addEventListener('select', () => {
@@ -301,23 +322,27 @@ async function startAR() {
                 const results = frame.getHitTestResults(hitTestSource);
                 if (results.length > 0) {
                     const pose = results[0].getPose(localSpace);
-                    reticle.visible = true;
-                    reticle.matrix.fromArray(pose.transform.matrix);
-                    document.getElementById('ar-hint').style.display = 'none';
+                    if (pose) {
+                        reticle.visible = true;
+                        reticle.matrix.fromArray(pose.transform.matrix);
+                        document.getElementById('ar-hint').style.display = 'none';
+                    }
                 } else {
                     reticle.visible = false;
                 }
             } else if (frame && !hitTestSource) {
-                // Manual placement if hit-test is unavailable
+                // Manual placement fallback
                 reticle.visible = true;
-                reticle.position.set(0, -1, -2); // 2m in front
+                reticle.position.set(0, -0.5, -1.5); 
                 reticle.updateMatrix();
-                document.getElementById('ar-hint').textContent = 'Tap to place in front';
+                const hint = document.getElementById('ar-hint');
+                if (hint) hint.textContent = 'Tap to place in front';
             }
             renderer.render(scene, camera);
         });
     } catch (e) {
-        alert('AR Error: ' + e.message);
+        console.error(e);
+        alert('AR Error: ' + e.message + '\n\nTip: Ensure "Google Play Services for AR" is updated in the Play Store.');
     }
 }
 
