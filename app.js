@@ -243,9 +243,10 @@ async function startAR() {
     }
 
     try {
+        // More compatible feature request
         const session = await navigator.xr.requestSession('immersive-ar', {
-            requiredFeatures: ['hit-test'],
-            optionalFeatures: ['dom-overlay'],
+            requiredFeatures: ['local-floor'],
+            optionalFeatures: ['hit-test', 'dom-overlay'],
             domOverlay: { root: document.getElementById('ar-overlay') }
         });
 
@@ -272,9 +273,19 @@ async function startAR() {
         scene.add(reticle);
         state.xr.reticle = reticle;
 
+        // Reference space and hit-test
         const viewerSpace = await session.requestReferenceSpace('viewer');
-        const hitTestSource = await session.requestHitTestSource({ space: viewerSpace });
-        const localSpace = await session.requestReferenceSpace('local');
+        const localSpace = await session.requestReferenceSpace('local-floor');
+        let hitTestSource = null;
+        
+        try {
+            hitTestSource = await session.requestHitTestSource({ space: viewerSpace });
+        } catch (e) {
+            console.warn('Hit-test not supported');
+        }
+
+        state.xr.hitTestSource = hitTestSource;
+        state.xr.localReferenceSpace = localSpace;
 
         session.addEventListener('end', () => {
             state.xr.session = null;
@@ -286,7 +297,7 @@ async function startAR() {
         });
 
         renderer.setAnimationLoop((_, frame) => {
-            if (frame) {
+            if (frame && hitTestSource) {
                 const results = frame.getHitTestResults(hitTestSource);
                 if (results.length > 0) {
                     const pose = results[0].getPose(localSpace);
@@ -296,6 +307,12 @@ async function startAR() {
                 } else {
                     reticle.visible = false;
                 }
+            } else if (frame && !hitTestSource) {
+                // Manual placement if hit-test is unavailable
+                reticle.visible = true;
+                reticle.position.set(0, -1, -2); // 2m in front
+                reticle.updateMatrix();
+                document.getElementById('ar-hint').textContent = 'Tap to place in front';
             }
             renderer.render(scene, camera);
         });
